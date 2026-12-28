@@ -1,0 +1,12 @@
+{
+  "name": "who-left-this-running",
+  "owner": { "name": "who-left-this-running contributors" },
+  "description": "Cleanup for coding-agent sessions",
+  "plugins": [
+    {
+      "name": "session-cleanup",
+      "source": "./",
+      "description": "Finds and removes what coding-agent sessions leave behind"
+    }
+  ]
+}

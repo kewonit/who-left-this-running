@@ -1,0 +1,7 @@
+{
+  "name": "session-cleanup",
+  "version": "0.1.0",
+  "description": "Finds and removes what coding-agent sessions leave behind: headless browsers, dev servers, temp folders, git worktrees, test containers and stale build output.",
+  "license": "MIT",
+  "keywords": ["cleanup", "disk-space", "worktrees", "headless-browser", "processes"]
+}

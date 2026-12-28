@@ -1,0 +1,42 @@
+{
+  "description": "Warns about low disk space and stops headless browsers that a session left running",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/skills/session-cleanup/scripts/cleanup.py", "hook", "session-start"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/skills/session-cleanup/scripts/cleanup.py", "hook", "stop"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/skills/session-cleanup/scripts/cleanup.py", "hook", "session-end"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
