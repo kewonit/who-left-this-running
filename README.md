@@ -1,102 +1,175 @@
 # who-left-this-running
 
-`session-cleanup` is an agent skill that finds and removes what coding-agent sessions leave behind on your computer:
+This repository contains `session-cleanup`, a skill for coding agents. The skill finds and removes processes, files and containers that agent sessions leave on your computer.
 
-- headless browsers, dev servers and MCP servers that keep running
-- temp folders from test runs
-- git worktrees whose work is finished
-- exited containers and untagged Docker images
-- build output, including Xcode build folders of deleted projects
-- booted iOS simulators
+The skill checks for the following items:
 
-It works with Claude Code and other agents that support [Agent Skills](https://agentskills.io). It runs on macOS and Linux, including WSL, and needs Python 3.9 or later and git. It has no other dependencies.
+- Headless browsers, development servers and MCP servers that are still running
+- Temporary folders from test runs
+- Git worktrees
+- Docker containers that have stopped, and untagged Docker images
+- Build output, including Xcode build folders for projects that no longer exist
+- iOS simulators that are running
 
-## Install
+## Requirements
 
-### Any agent
+- macOS, Linux or Windows Subsystem for Linux (WSL)
+- Python 3.9 or later
+- Git
+- An agent that supports [Agent Skills](https://agentskills.io), such as Claude Code
 
-Clone this repository and copy the skill folder to the folder where your agent looks for skills. For Claude Code:
+## Install the skill
 
-```bash
-git clone https://github.com/kewonit/who-left-this-running
-mkdir -p ~/.claude/skills
-cp -R who-left-this-running/skills/session-cleanup ~/.claude/skills/
-```
+You can install the skill in two ways. The Claude Code plugin includes hooks that run automatically. The skill folder doesn't.
 
-### Claude Code plugin
+### Install the Claude Code plugin
 
-The plugin contains the skill and three hooks.
+Run the following commands:
 
 ```bash
 claude plugin marketplace add kewonit/who-left-this-running
 claude plugin install session-cleanup@who-left-this-running
 ```
 
-## Use
+### Copy the skill folder
 
-Ask your agent to clean up, for example "wrap up and clean up after yourself" or "my disk is full, what did the agents leave behind?". In Claude Code you can also type `/session-cleanup`.
+1. Clone this repository:
 
-You can run the script without an agent. The scan changes nothing.
+   ```bash
+   git clone https://github.com/kewonit/who-left-this-running
+   ```
 
-```bash
-python3 skills/session-cleanup/scripts/cleanup.py scan
-python3 skills/session-cleanup/scripts/cleanup.py clean --safe --yes
-```
+2. Copy the `session-cleanup` folder to the folder where your agent looks for skills. For Claude Code, run the following commands:
 
-## How it decides
+   ```bash
+   mkdir -p ~/.claude/skills
+   cp -R who-left-this-running/skills/session-cleanup ~/.claude/skills/
+   ```
 
-The scan gives each item one of three levels.
+## Use the skill
 
-| Level | Meaning | Examples |
+Ask your agent to clean up. For example:
+
+- "Clean up after this session."
+- "My disk is full. Find what the agents left behind."
+
+In Claude Code, you can also enter `/session-cleanup`.
+
+## Run the script without an agent
+
+The skill uses a Python script that you can run yourself. The following commands assume that the skill folder is in `~/.claude/skills`.
+
+1. In the project that you want to check, list the items:
+
+   ```bash
+   python3 ~/.claude/skills/session-cleanup/scripts/cleanup.py scan
+   ```
+
+   This command doesn't change anything.
+
+2. Remove the items that are safe to remove:
+
+   ```bash
+   python3 ~/.claude/skills/session-cleanup/scripts/cleanup.py clean --safe --yes
+   ```
+
+3. To remove a specific item, use its ID from the scan:
+
+   ```bash
+   python3 ~/.claude/skills/session-cleanup/scripts/cleanup.py clean ITEM_ID --yes
+   ```
+
+If you omit `--yes`, the `clean` command lists the items and doesn't remove them.
+
+The following table describes the options for `scan`:
+
+| Option | Description |
+|---|---|
+| `--only` | Checks only the categories that you list, separated by commas: `processes`, `temp`, `worktrees`, `builds`, `docker`, `simulators`. |
+| `--project` | Sets the project folder. The default is the current folder. |
+| `--seconds` | Sets the time limit for measuring sizes. The default is 15 seconds. |
+| `--caches` | Also measures shared package caches. |
+| `--json` | Prints the results as JSON. |
+
+## Item levels
+
+The scan assigns one of three levels to each item:
+
+| Level | Description | Examples |
 |---|---|---|
-| Safe | Nothing uses it and it can be recreated | A headless browser whose session has ended, a day-old temp folder from your own tests |
-| Review | It can be removed if you no longer need it | A worktree with no changes, a dev server, an exited container |
-| Keep | It is in use or holds work that exists nowhere else | A worktree with uncommitted files, a browser of a session that is still running |
+| Safe to remove | No process uses the item, and it can be recreated. | A headless browser from a session that has ended. A temporary folder that your tests created more than a day ago. |
+| Remove only if no longer needed | The item can be removed, but you or the agent must decide. | A worktree without uncommitted changes. A development server. A stopped container. |
+| Keep | The item is in use, or it contains work that isn't stored anywhere else. | A worktree with uncommitted files. A browser from a session that is still running. |
 
-The script refuses to remove items marked Keep. It checks each item again right before it removes it.
+The script doesn't remove items at the **Keep** level. The script checks each item again before it removes the item.
 
-Details that matter:
+## How the script checks items
 
-- **Processes.** Claude Code marks each process that it starts with the session's ID. The script reads this marker to find out which session a process belongs to and whether that session is still running. It reads only the marker variables, never the rest of the environment.
-- **Applications.** If an agent opens your editor, the editor inherits the marker and can have a headless helper process. The script ignores applications, your everyday browser, databases and shared services.
-- **Worktrees.** `git worktree remove` deletes ignored files such as `.env.local` without a warning. The script keeps a worktree that has such a file if the main checkout does not have the same one. It also keeps commits that are on no branch. It never deletes branches.
-- **Temp folders.** The script searches the project for the code that creates a group of folders and shows the file and line, so you can fix the test that leaves them behind.
-- **Containers.** Stopped containers are listed per Compose project, with a note if the project's folder still exists. Projects that are running are left out.
-- **Docker volumes and package caches.** The script lists them but does not remove them.
+### Processes
 
-Other agents do not all provide a session ID. Their processes are listed for review instead of as safe.
+Claude Code sets environment variables that contain the session ID on the processes that it starts. The script reads these variables to find the session that started a process and to check whether that session is still running. The script doesn't store or print other environment variables.
+
+Some agents don't set a session ID. The script doesn't mark processes from those agents as safe to remove.
+
+The script ignores applications, databases, shared services and browsers that aren't automated.
+
+### Worktrees
+
+The script keeps a worktree in the following cases:
+
+- It has uncommitted changes.
+- It has commits that aren't on a branch.
+- It has ignored files, such as `.env.local`, that differ from the main checkout. Git deletes these files when it removes a worktree.
+- A process is running in it.
+- It's locked.
+
+The script doesn't delete branches.
+
+### Temporary folders
+
+The script searches the project for the code that creates a group of temporary folders. The scan shows the file and line number.
+
+### Docker
+
+The scan groups stopped containers by Docker Compose project. It doesn't list the containers of a project that is running, unless the project's folder no longer exists.
+
+The script lists unused volumes but doesn't remove them, because volumes can contain databases.
 
 ## Hooks
 
-The hooks are part of the Claude Code plugin. If you copy only the skill folder, nothing runs automatically.
+The Claude Code plugin includes the following hooks:
 
-| Event | What it does |
+| Event | Action |
 |---|---|
-| Session start | Warns you and Claude if the disk has less than 10 GB free |
-| End of a turn | Shows the same warning, at most once per session |
-| Session end | Stops headless browsers that this session left running and removes their temporary profiles |
+| A session starts | Shows a warning if less than 10 GB of disk space is free. |
+| Claude finishes a response | Shows the same warning, once per session at most. |
+| A session ends | Stops the headless browsers that the session left running, and removes their temporary profiles. |
 
-The session-end hook does not touch servers, worktrees or files outside those profiles.
+## Configuration
 
-| Variable | Effect |
+To change the default behavior, set the following environment variables:
+
+| Variable | Description |
 |---|---|
-| `SESSION_CLEANUP_MIN_FREE_GB` | Free space below which the warning appears. The default is `10`. |
-| `SESSION_CLEANUP_AUTO=0` | Turns off the session-end cleanup |
-| `SESSION_CLEANUP_SKIP` | Categories that a scan leaves out, such as `docker,simulators` |
-| `SESSION_CLEANUP_TMP_ROOTS` | Temp folders to check, separated by colons. The default is `$TMPDIR` and `/tmp`. |
+| `SESSION_CLEANUP_MIN_FREE_GB` | The amount of free disk space, in GB, below which the hooks show a warning. The default is `10`. |
+| `SESSION_CLEANUP_AUTO` | Set to `0` to turn off the cleanup at the end of a session. |
+| `SESSION_CLEANUP_SKIP` | The categories that the script doesn't check, separated by commas. |
+| `SESSION_CLEANUP_TMP_ROOTS` | The temporary folders to check, separated by colons. The default is `$TMPDIR` and `/tmp`. |
 
-A record of the last 500 removals is in `~/.local/state/session-cleanup/history.jsonl`.
+The script records the last 500 removals in `~/.local/state/session-cleanup/history.jsonl`.
 
-## Development
+## Run the tests
+
+The tests require a C compiler. To run the tests, use the following command:
 
 ```bash
 python3 tests/run.py
 ```
 
-The tests need a C compiler, which builds a stand-in for browsers and servers. They use their own temp, home and project folders and do not touch your processes or files.
+The tests create their own processes and folders. They don't change your files.
 
-`skills/session-cleanup/evals` contains test cases for the skill itself, in the format that `claude plugin eval` reads.
+The `skills/session-cleanup/evals` folder contains evaluation cases for the skill, in the format that `claude plugin eval` uses.
 
 ## License
 
-[MIT](LICENSE)
+This project is licensed under the [MIT License](LICENSE).

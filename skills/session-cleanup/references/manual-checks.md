@@ -1,6 +1,6 @@
 # Manual checks
 
-Use this for what `cleanup.py` does not cover. Look first, and remove only what this session created or what the user confirms.
+This document describes how to check items that `cleanup.py` doesn't support. Remove an item only if this session created it or the user confirms it.
 
 ## Contents
 
@@ -13,15 +13,21 @@ Use this for what `cleanup.py` does not cover. Look first, and remove only what 
 
 ## Remote resources
 
-Sessions can also leave things in cloud accounts, where they cost money. Go through your list of what this session created: preview deployments, cloud sandboxes, database branches, storage buckets, test users, draft pull requests, pushed test branches and cloud agent sessions.
+Sessions can create resources in cloud accounts, and these resources can cost money. Check your list for the following items:
 
-List each one with its name and account, and ask before you delete it. Other people can depend on a remote resource. Do not search an account for things that look unused.
+- Preview deployments and cloud sandboxes
+- Database branches and storage buckets
+- Test users
+- Draft pull requests and test branches that were pushed
+- Cloud agent sessions
+
+For each resource, tell the user its name and account, and ask before you delete it. Other people can use the same resource. Don't search an account for resources that look unused.
 
 ## Databases and Docker volumes
 
-A test database that this session created by name can be dropped once the user agrees. Check the connection first: the host must be local, and the name must be the one you created.
+Before you delete a test database, ask the user. Check that the host is local and that the name matches the database that this session created.
 
-To see what a Docker volume holds before you ask about it:
+To check the contents of a Docker volume, run the following commands:
 
 ```bash
 docker volume inspect VOLUME
@@ -31,28 +37,28 @@ docker run --rm -v VOLUME:/data:ro alpine ls -la /data
 
 ## Scheduled jobs and tunnels
 
-| Look for | Command |
+| Item | Command |
 |---|---|
 | Cron jobs | `crontab -l` |
 | macOS launch agents | `ls -lt ~/Library/LaunchAgents` |
 | systemd user units | `systemctl --user list-units --type=service --type=timer` |
-| Tunnels | Look for `ngrok`, `cloudflared` or `ssh -R` in `ps -axo pid,lstart,command` |
+| Tunnels | `ps -axo pid,lstart,command`. In the output, look for `ngrok`, `cloudflared` or `ssh -R`. |
 
-A tunnel exposes a local port to the internet. If this session opened one, close it.
+A tunnel makes a local port available on the internet. If this session opened a tunnel, close it.
 
 ## Large files outside the project
 
-To find the largest folders in the home folder:
+To find the largest folders in the home folder, run the following command:
 
 ```bash
 du -xhd 2 ~ 2>/dev/null | sort -rh | head -30
 ```
 
-This can take several minutes. Model files, virtual machine images and simulator runtimes are common results. They are not leftovers, so show them to the user and let them choose.
+The command can take several minutes. The largest folders often contain model files, virtual machine images or simulator runtimes. Show the results to the user, and let the user choose what to remove.
 
 ## Native Windows
 
-`cleanup.py` does not run on native Windows. These PowerShell commands only list things.
+`cleanup.py` doesn't run on native Windows. The following PowerShell commands list items and don't change anything:
 
 ```powershell
 # Headless browsers and automation drivers, with their parent process
@@ -72,11 +78,11 @@ Get-ChildItem $env:TEMP -Directory |
 git worktree list --porcelain
 ```
 
-If `ParentProcessId` does not match a running process, whatever started the program has exited. Windows reuses process numbers, so check that the parent started before the child. Stop one process at a time with `Stop-Process -Id`, never by name.
+If `ParentProcessId` doesn't match a running process, the program that started the process has exited. Windows reuses process IDs, so check that the parent process started before the child process. To stop a process, use `Stop-Process -Id`. Don't stop processes by name.
 
 ## If the script cannot run
 
-Check these points before you remove something by hand:
+Before you remove an item without the script, do the following checks:
 
 | Item | Check |
 |---|---|
@@ -85,4 +91,4 @@ Check these points before you remove something by hand:
 | Worktree with a detached HEAD | `git for-each-ref --contains COMMIT`. If this prints nothing, the commits exist only there. |
 | Folder | `lsof +D PATH` prints nothing if no process uses it |
 
-Stop a process with `kill PID`, and use `kill -9` only if it is still there after a few seconds. Remove a worktree with `git worktree remove PATH` without `--force`.
+To stop a process, run `kill PID`. If the process is still running after a few seconds, run `kill -9 PID`. To remove a worktree, run `git worktree remove PATH`. Don't use `--force`.

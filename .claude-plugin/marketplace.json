@@ -6,7 +6,7 @@
     {
       "name": "session-cleanup",
       "source": "./",
-      "description": "Finds and removes what coding-agent sessions leave behind"
+      "description": "Finds and removes processes, files and containers that coding-agent sessions leave on your computer."
     }
   ]
 }
