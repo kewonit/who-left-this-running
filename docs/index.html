@@ -49,6 +49,10 @@ svg { display: block; overflow: visible; }
 }
 .pill.main { background: #fff; color: #000; }
 .pill:active { transform: scale(.97); }
+/* Takes up space while the count loads, so that the buttons don't move. */
+.stars { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: var(--soft); visibility: hidden; }
+.stars.on { visibility: visible; }
+.stars svg { width: 16px; height: 16px; fill: #ffc94a; }
 @media (hover: hover) and (pointer: fine) {
   .pill:hover { background: #363636; }
   .pill.main:hover { background: #dcdcdc; }
@@ -97,11 +101,11 @@ h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 700; line-height: 1.05; l
 
 /* Run cycle. Thigh and shin rotate at the hip and the knee. */
 .leg > g > g, .leg .shin, .arm > g { transform-origin: 0 0; }
-.run .bob { animation: bob .4s ease-in-out infinite alternate; }
-.run .thigh { animation: thigh .8s linear infinite; }
-.run .shin { animation: shin .8s linear infinite; }
-.run .far .thigh, .run .far .shin { animation-delay: -.4s; }
-.run .arm > g { animation: arm .4s ease-in-out -.2s infinite alternate; }
+.run .bob { animation: bob .5s ease-in-out infinite alternate; }
+.run .thigh { animation: thigh 1s linear infinite; }
+.run .shin { animation: shin 1s linear infinite; }
+.run .far .thigh, .run .far .shin { animation-delay: -.5s; }
+.run .arm > g { animation: arm .5s ease-in-out -.25s infinite alternate; }
 .run .arm.far > g { animation-direction: alternate-reverse; }
 .halt * { animation-play-state: paused !important; }
 @keyframes bob { from { transform: translateY(-2px); } to { transform: translateY(1px); } }
@@ -119,7 +123,9 @@ h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 700; line-height: 1.05; l
   :root { --s: 108px; }
   .intro { padding: 24px 16px 0; gap: 16px; }
   .intro p { font-size: 17px; line-height: 1.55; }
-  .intro .pill { padding: 0 16px; font-size: 17px; }
+  .intro div { gap: 8px; }
+  .intro .pill { padding: 0 14px; font-size: 16px; }
+  .stars { margin-left: 8px; }
   .intro .prompt { padding: 12px 18px; font-size: 15px; line-height: 22px; }
   .desk span { width: 100%; order: -1; }
   .desk .main { flex: 1; }
@@ -131,7 +137,7 @@ h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 700; line-height: 1.05; l
   .bubble, .bubble.on, .word svg { transition: opacity .15s ease; }
 }
 </style>
-<noscript><style>.track, .desk, #copy { display: none; }</style></noscript>
+<noscript><style>.track, .desk, #copy, #stars { display: none; }</style></noscript>
 </head>
 <body>
 
@@ -142,7 +148,7 @@ h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 700; line-height: 1.05; l
     <p class="prompt" id="prompt">Install the session-cleanup skill from https://github.com/kewonit/who-left-this-running. Copy skills/session-cleanup to ~/.claude/skills or your own skills folder, and then delete the clone.</p>
     <div>
       <button class="pill main" id="copy" aria-live="polite">Copy prompt</button>
-      <a class="pill" href="https://github.com/kewonit/who-left-this-running">View on GitHub</a>
+      <a class="pill" id="repo" href="https://github.com/kewonit/who-left-this-running">View on GitHub<span class="stars" id="stars"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1 2.1 4.4 4.9.6-3.6 3.3.95 4.8L8 11.7l-4.35 2.4.95-4.8L1 6l4.9-.6z"/></svg><span>0</span></span></a>
     </div>
   </div>
   <div class="track" id="track"></div>
@@ -255,7 +261,7 @@ function frame(now) {
   request = 0;
   const dt = Math.max(0, Math.min(now - last, 100)) / 1000;
   last = now;
-  if (moving()) { offset = wrap(offset + dt * size * .92); place(); }
+  if (moving()) { offset = wrap(offset + dt * size * .7); place(); }
   if (brooming()) brush(dt);
   wake(true);
 }
@@ -440,6 +446,17 @@ copy.addEventListener('click', async () => {
   clearTimeout(copied);
   copied = setTimeout(() => { copy.textContent = 'Copy prompt'; }, 1600);
 });
+
+/* ---------- GitHub stars ---------- */
+const stars = $('stars');
+fetch('https://api.github.com/repos/kewonit/who-left-this-running')
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(({ stargazers_count: n }) => {
+    stars.lastElementChild.textContent = new Intl.NumberFormat('en', { notation: 'compact' }).format(n);
+    stars.classList.add('on');
+    $('repo').setAttribute('aria-label', `View on GitHub, ${n} ${n === 1 ? 'star' : 'stars'}`);
+  })
+  .catch(() => { stars.hidden = true; });
 }
 </script>
 </body>
