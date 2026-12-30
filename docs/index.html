@@ -97,23 +97,23 @@ h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 700; line-height: 1.05; l
 
 /* Run cycle. Thigh and shin rotate at the hip and the knee. */
 .leg > g > g, .leg .shin, .arm > g { transform-origin: 0 0; }
-.run .bob { animation: bob .3s ease-in-out infinite alternate; }
-.run .thigh { animation: thigh .6s linear infinite; }
-.run .shin { animation: shin .6s linear infinite; }
-.run .far .thigh, .run .far .shin { animation-delay: -.3s; }
-.run .arm > g { animation: arm .3s ease-in-out -.15s infinite alternate; }
+.run .bob { animation: bob .4s ease-in-out infinite alternate; }
+.run .thigh { animation: thigh .8s linear infinite; }
+.run .shin { animation: shin .8s linear infinite; }
+.run .far .thigh, .run .far .shin { animation-delay: -.4s; }
+.run .arm > g { animation: arm .4s ease-in-out -.2s infinite alternate; }
 .run .arm.far > g { animation-direction: alternate-reverse; }
 .halt * { animation-play-state: paused !important; }
-@keyframes bob { from { transform: translateY(-5px); } to { transform: translateY(2px); } }
+@keyframes bob { from { transform: translateY(-2px); } to { transform: translateY(1px); } }
 @keyframes thigh {
-  0% { transform: rotate(-42deg); } 25% { transform: rotate(0deg); } 50% { transform: rotate(40deg); }
-  66% { transform: rotate(16deg); } 82% { transform: rotate(-36deg); } 100% { transform: rotate(-42deg); }
+  0% { transform: rotate(-22deg); } 25% { transform: rotate(0deg); } 50% { transform: rotate(20deg); }
+  66% { transform: rotate(8deg); } 82% { transform: rotate(-18deg); } 100% { transform: rotate(-22deg); }
 }
 @keyframes shin {
-  0% { transform: rotate(14deg); } 25% { transform: rotate(8deg); } 50% { transform: rotate(24deg); }
-  66% { transform: rotate(92deg); } 82% { transform: rotate(84deg); } 100% { transform: rotate(14deg); }
+  0% { transform: rotate(8deg); } 25% { transform: rotate(4deg); } 50% { transform: rotate(12deg); }
+  66% { transform: rotate(44deg); } 82% { transform: rotate(38deg); } 100% { transform: rotate(8deg); }
 }
-@keyframes arm { from { transform: rotate(56deg); } to { transform: rotate(-34deg); } }
+@keyframes arm { from { transform: rotate(32deg); } to { transform: rotate(-12deg); } }
 
 @media (max-width: 560px) {
   :root { --s: 108px; }
