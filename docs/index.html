@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who left this running?</title>
+<meta name="description" content="A skill for coding agents that finds and removes the browsers, dev servers, temp folders and worktrees that agent sessions leave on your computer.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='9' width='56' height='46' rx='11' fill='%23ff6a5a'/%3E%3Cpath d='M4 20a11 11 0 0 1 11-11h34a11 11 0 0 1 11 11v2H4z' fill='%23ffa99f'/%3E%3Cellipse cx='28' cy='37' rx='6' ry='8' fill='%23fff'/%3E%3Cellipse cx='45' cy='37' rx='6' ry='8' fill='%23fff'/%3E%3Ccircle cx='30' cy='38' r='3.4'/%3E%3Ccircle cx='47' cy='38' r='3.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND@400..800,100&display=swap">
+<style>
+:root {
+  --bg: #000;
+  --card: #171717;
+  --raised: #262626;
+  --line: #333;
+  --ink: #f5f5f5;
+  --soft: #a6a6a6;
+  --s: 128px;
+  --out: cubic-bezier(.19, 1, .22, 1);
+}
+* { box-sizing: border-box; min-width: 0; }
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 18px/28px "Google Sans Flex", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  font-variation-settings: "ROND" 100;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+h1, p { margin: 0; }
+p { text-wrap: pretty; }
+a { color: inherit; }
+button { font: inherit; font-variation-settings: inherit; color: inherit; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+svg { display: block; overflow: visible; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.wrap { width: min(1136px, 100% - 32px); margin-inline: auto; }
+
+.pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px;
+  background: var(--raised); color: var(--ink); font-weight: 500; text-decoration: none;
+  cursor: pointer; white-space: nowrap; transition: transform .15s ease, background-color .15s ease;
+}
+.pill.main { background: #fff; color: #000; }
+.pill:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .pill:hover { background: #363636; }
+  .pill.main:hover { background: #dcdcdc; }
+}
+
+/* Hero */
+.hero { min-height: max(660px, 100vh); min-height: max(660px, 100svh); display: flex; flex-direction: column; }
+.intro { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 40px 20px 16px; text-align: center; }
+h1 { font-size: clamp(36px, 5.4vw, 60px); font-weight: 700; line-height: 1.05; letter-spacing: -.02em; text-wrap: balance; }
+.intro p { max-width: 640px; font-size: clamp(18px, 1.6vw, 20px); line-height: 1.6; color: var(--soft); }
+.intro div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.intro .prompt { max-width: 640px; margin-top: 4px; padding: 14px 22px; border-radius: 22px; background: var(--card); color: var(--ink); font-size: 17px; line-height: 26px; text-align: left; overflow-wrap: anywhere; }
+.word {
+  display: inline; padding: 4px 2px; margin: -4px -2px; border: 0; border-radius: 10px;
+  background: none; color: var(--ink); font-weight: 500; line-height: inherit; cursor: pointer; white-space: nowrap;
+}
+.word svg { display: inline-block; width: 25px; height: 23px; margin-right: 5px; vertical-align: -.22em; transition: transform .25s var(--out); }
+.word:active svg { transform: scale(.9); }
+@media (hover: hover) and (pointer: fine) { .word:hover svg { transform: translateY(-3px) rotate(-6deg); } }
+
+.track { position: relative; height: calc(var(--s) * 1.17 + 104px); overflow: hidden; overflow: clip visible; background: linear-gradient(var(--card) 0 0) bottom / 100% 68px no-repeat; }
+.track.still { overflow: auto hidden; }
+.runner {
+  position: absolute; left: 0; bottom: 0; width: calc(var(--s) + 26px); padding: 0; border: 0; border-radius: 20px;
+  background: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; will-change: transform;
+}
+.runner:focus-visible { outline-offset: -4px; }
+.runner svg { width: var(--s); }
+.runner .body { display: block; margin-bottom: -4px; }
+.tag { height: 68px; padding-top: 12px; white-space: nowrap; font-size: 15px; line-height: 20px; font-weight: 600; }
+.tag small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.bubble {
+  position: absolute; z-index: 2; bottom: calc(100% + 6px); left: 50%; padding: 5px 12px; border-radius: 14px; background: #fff; color: #000;
+  font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; pointer-events: none;
+  opacity: 0; transform: translate(-50%, 6px) scale(.95); transform-origin: 50% 100%; transition: opacity .15s ease, transform .25s var(--out);
+}
+.bubble::after { content: ""; position: absolute; top: 100%; left: 50%; margin: -5px 0 0 -5px; width: 10px; height: 10px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.bubble.on { opacity: 1; transform: translate(-50%, 0); }
+.runner .bubble { bottom: calc(100% - 8px); }
+.puff { position: absolute; width: 34px; height: 34px; border-radius: 50%; background: #d8d8d8; pointer-events: none; }
+#broom { position: absolute; left: 0; bottom: 54px; width: calc(var(--s) * 1.08); visibility: hidden; pointer-events: none; z-index: 3; }
+.desk { background: var(--card); padding-bottom: 20px; }
+.desk > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.desk p { flex: 1 1 320px; color: var(--soft); }
+.desk span { display: flex; gap: 10px; }
+
+/* Run cycle. Thigh and shin rotate at the hip and the knee. */
+.leg > g > g, .leg .shin, .arm > g { transform-origin: 0 0; }
+.run .bob { animation: bob .3s ease-in-out infinite alternate; }
+.run .thigh { animation: thigh .6s linear infinite; }
+.run .shin { animation: shin .6s linear infinite; }
+.run .far .thigh, .run .far .shin { animation-delay: -.3s; }
+.run .arm > g { animation: arm .3s ease-in-out -.15s infinite alternate; }
+.run .arm.far > g { animation-direction: alternate-reverse; }
+.halt * { animation-play-state: paused !important; }
+@keyframes bob { from { transform: translateY(-5px); } to { transform: translateY(2px); } }
+@keyframes thigh {
+  0% { transform: rotate(-42deg); } 25% { transform: rotate(0deg); } 50% { transform: rotate(40deg); }
+  66% { transform: rotate(16deg); } 82% { transform: rotate(-36deg); } 100% { transform: rotate(-42deg); }
+}
+@keyframes shin {
+  0% { transform: rotate(14deg); } 25% { transform: rotate(8deg); } 50% { transform: rotate(24deg); }
+  66% { transform: rotate(92deg); } 82% { transform: rotate(84deg); } 100% { transform: rotate(14deg); }
+}
+@keyframes arm { from { transform: rotate(56deg); } to { transform: rotate(-34deg); } }
+
+@media (max-width: 560px) {
+  :root { --s: 108px; }
+  .intro { padding: 24px 16px 0; gap: 16px; }
+  .intro p { font-size: 17px; line-height: 1.55; }
+  .intro .pill { padding: 0 16px; font-size: 17px; }
+  .intro .prompt { padding: 12px 18px; font-size: 15px; line-height: 22px; }
+  .desk span { width: 100%; order: -1; }
+  .desk .main { flex: 1; }
+  .desk { padding-bottom: 14px; }
+  .desk p { flex-basis: 100%; font-size: 16px; line-height: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+  .bubble, .bubble.on, .word svg { transition: opacity .15s ease; }
+}
+</style>
+<noscript><style>.track, .desk, #copy { display: none; }</style></noscript>
+</head>
+<body>
+
+<main class="hero">
+  <div class="intro">
+    <h1>Who left this running?</h1>
+    <p>Coding agents leave <button class="word" data-kind="browser">browsers</button>, <button class="word" data-kind="server">dev servers</button>, <button class="word" data-kind="folder">temp folders</button> and <button class="word" data-kind="tree">worktrees</button> on your computer. <span style="white-space:nowrap">session-cleanup</span> is a skill that finds them and removes the ones that nobody needs.</p>
+    <p class="prompt" id="prompt">Install the session-cleanup skill from https://github.com/kewonit/who-left-this-running. Copy skills/session-cleanup to ~/.claude/skills or your own skills folder, and then delete the clone.</p>
+    <div>
+      <button class="pill main" id="copy" aria-live="polite">Copy prompt</button>
+      <a class="pill" href="https://github.com/kewonit/who-left-this-running">View on GitHub</a>
+    </div>
+  </div>
+  <div class="track" id="track"></div>
+  <div class="desk"><div class="wrap">
+    <p id="status" aria-live="polite">Click an item to remove it.</p>
+    <span><button class="pill" id="pause">Pause</button><button class="pill main" id="sweep">Clean up</button></span>
+  </div></div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const all = s => document.querySelectorAll(s);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* ---------- Characters ---------- */
+// main colour, limb and side colour, far limb colour, face position
+const LOOK = {
+  browser: ['#ff6a5a', '#c93f33', '#8f2a21', 62, 66],
+  server:  ['#9b7bff', '#6a4bd1', '#473094', 62, 70],
+  folder:  ['#ffc94a', '#d1942a', '#966518', 62, 70],
+  tree:    ['#55c96f', '#8a5a3a', '#613d26', 62, 50],
+  box:     ['#4c8dff', '#2a5fc4', '#1c4289', 60, 64],
+  phone:   ['#ececf1', '#a3a3ae', '#6f6f7a', 59, 50],
+  build:   ['#ff9440', '#c5631d', '#8b4412', 62, 66],
+};
+const BODY = {
+  browser: (c, d) => `<rect x="10" y="26" width="92" height="74" rx="15" fill="${d}"/><rect x="14" y="22" width="92" height="74" rx="15" fill="${c}"/><path d="M14 42v-5a15 15 0 0 1 15-15h62a15 15 0 0 1 15 15v5z" fill="#ffa99f"/><g fill="${d}"><circle cx="27" cy="32" r="3.2"/><circle cx="37" cy="32" r="3.2"/><circle cx="47" cy="32" r="3.2"/></g><rect x="56" y="27.500" width="40" height="9" rx="4.500" fill="#fff"/>`,
+  server: (c, d) => `<rect x="14" y="18" width="84" height="82" rx="13" fill="${d}"/><rect x="18" y="14" width="84" height="82" rx="13" fill="${c}"/><rect x="25" y="21" width="70" height="12" rx="6" fill="${d}"/><rect x="25" y="38" width="70" height="12" rx="6" fill="${d}"/><circle cx="33" cy="27" r="3" fill="#8dffa8"/><circle cx="42" cy="27" r="3" fill="#8dffa8"/><circle cx="33" cy="44" r="3" fill="#ffd84a"/><path d="M62 27h26M62 44h26" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`,
+  folder: (c, d) => `<path d="M11 36a10 10 0 0 1 10-10h22l11 11h42a10 10 0 0 1 10 10v43a10 10 0 0 1-10 10H21a10 10 0 0 1-10-10z" fill="${d}"/><rect x="26" y="26" width="66" height="40" rx="5" fill="#fff" transform="rotate(-4 59 46)"/><path d="M34 37h34M34 43h22" stroke="#c9c9c9" stroke-width="3" stroke-linecap="round" transform="rotate(-4 59 46)"/><rect x="15" y="48" width="92" height="48" rx="10" fill="${c}"/>`,
+  tree: (c, d) => { const crown = 'M36 78a21 21 0 0 1-15-36 20 20 0 0 1 18-25 24 24 0 0 1 43 2 20 20 0 0 1 17 26 21 21 0 0 1-15 33 26 26 0 0 1-48 0z'; return `<path d="M52 70h18v22a8 8 0 0 1-8 8h-2a8 8 0 0 1-8-8z" fill="${d}"/><path d="${crown}" fill="#2f8f47" transform="translate(-4 4)"/><path d="${crown}" fill="${c}"/>`; },
+  box: (c, d) => `<rect x="8" y="36" width="96" height="64" rx="7" fill="${d}"/><rect x="12" y="32" width="96" height="64" rx="7" fill="${c}"/><path d="M22 44v40M31 44v40M89 44v40M98 44v40" stroke="${d}" stroke-width="4" stroke-linecap="round"/><path d="M12 39a7 7 0 0 1 7-7h82a7 7 0 0 1 7 7z" fill="#8db6ff"/>`,
+  phone: (c, d) => `<rect x="28" y="10" width="56" height="90" rx="15" fill="${d}"/><rect x="32" y="6" width="56" height="90" rx="15" fill="${c}"/><rect x="37" y="11" width="46" height="80" rx="11" fill="#23262f"/><rect x="51" y="16" width="18" height="5" rx="2.500" fill="#000"/><g><rect x="43" y="74" width="9" height="9" rx="2.500" fill="#ff6a5a"/><rect x="55.500" y="74" width="9" height="9" rx="2.500" fill="#ffc94a"/><rect x="68" y="74" width="9" height="9" rx="2.500" fill="#55c96f"/></g>`,
+  build: (c, d) => `<rect x="14" y="40" width="84" height="60" rx="9" fill="${d}"/><rect x="18" y="36" width="84" height="60" rx="9" fill="${c}"/><path d="M18 50v-5a9 9 0 0 1 9-9h66a9 9 0 0 1 9 9v5z" fill="#ffb87e"/><path d="M36 33a24 22 0 0 1 48 0z" fill="#ffd84a"/><path d="M56 12h8v21h-8z" fill="#ffeba0"/><rect x="29" y="31" width="62" height="7" rx="3.500" fill="#e8b71f"/>`,
+};
+const face = (x, y, light) => `<g><ellipse cx="${x - 4}" cy="${y}" rx="6.500" ry="8.500" fill="#fff"/><ellipse cx="${x + 15}" cy="${y}" rx="6.500" ry="8.500" fill="#fff"/><circle cx="${x - 2}" cy="${y + 1}" r="3.600" fill="#111"/><circle cx="${x + 17}" cy="${y + 1}" r="3.600" fill="#111"/><path d="M${x + 2} ${y + 13}q4 5 8 0" fill="none" stroke="${light ? '#fff' : '#111'}" stroke-width="3" stroke-linecap="round"/></g>`;
+const body = k => { const [c, d, , x, y] = LOOK[k]; return BODY[k](c, d) + face(x, y, k === 'phone'); };
+const mini = k => `<svg viewBox="8 6 102 96" aria-hidden="true">${body(k)}</svg>`;
+
+const SHOE = 'M-6 14h9q1 4 8 5 5 1 5 6h-22z';
+const leg = (side, x, colour) => `<g class="leg ${side}" transform="translate(${x} 90)"><g class="thigh"><path d="M0 0v19" stroke="${colour}" stroke-width="8" stroke-linecap="round"/><g transform="translate(0 19)"><g class="shin"><path d="M0 0v15" stroke="${colour}" stroke-width="8" stroke-linecap="round"/><path d="${SHOE}" fill="${side === 'far' ? '#c4c4c4' : '#fff'}"/></g></g></g></g>`;
+const CASE = '<g transform="translate(0 4)"><path d="M-6 4v-5h12v5" fill="none" stroke="#e8c9a0" stroke-width="3"/><rect x="-18" y="3" width="36" height="25" rx="5" fill="#b9743c"/><path d="M-9 3v25M9 3v25" stroke="#8a5227" stroke-width="3"/></g>';
+const arm = (side, x, y, colour, d, hx, hy, held = '') => `<g class="arm ${side}" transform="translate(${x} ${y})"><g><path d="${d}" fill="none" stroke="${colour}" stroke-width="7" stroke-linecap="round"/><g transform="translate(${hx} ${hy})">${held}<circle r="6" fill="${side === 'far' ? '#dcdcdc' : '#fff'}"/></g></g></g>`;
+
+function figure(kind, carry) {
+  const [, d, e] = LOOK[kind], thin = kind === 'tree', phone = kind === 'phone';
+  const near = thin ? 48 : phone ? 36 : 24, far = thin ? 72 : phone ? 84 : 98, bent = 'M0 0q-7 11 5 15';
+  return `<svg viewBox="0 0 120 140" class="run" aria-hidden="true"><g class="bob">${arm('far', far, 70, e, bent, 5, 15)}${leg('far', thin ? 65 : 70, e)}${leg('near', thin ? 57 : 50, d)}${body(kind)}${arm('near', near, thin ? 78 : 74, d, bent, 5, 15, carry ? CASE : '')}</g></svg>`;
+}
+
+for (const el of all('.word')) el.insertAdjacentHTML('afterbegin', mini(el.dataset.kind));
+/* ---------- Track ---------- */
+const ITEMS = [
+  { kind: 'folder',  level: 'safe', name: '30 temp folders',    why: 'Unused for 2 days',        past: 'Removed the temp folders. No process used them for 2 days.' },
+  { kind: 'server',  level: 'ask',  name: 'Dev server',         why: 'Listening on port 5173',   past: 'Removed the dev server. Port 5173 is free.' },
+  { kind: 'browser', level: 'safe', name: 'Headless browser',   why: 'Its session has ended',    past: 'Removed the headless browser. Its session has ended.' },
+  { kind: 'tree',    level: 'keep', name: 'Worktree',           why: '3 uncommitted changes',    past: 'Kept the worktree. It has 3 uncommitted changes.' },
+  { kind: 'build',   level: 'safe', name: 'Xcode build folder', why: 'Its project is gone',      past: 'Removed the Xcode build folder. Its project no longer exists.' },
+  { kind: 'phone',   level: 'ask',  name: 'iOS simulator',      why: 'Running',                  past: 'Shut down the iOS simulator.' },
+  { kind: 'box',     level: 'safe', name: 'Test container',     why: 'Its test has finished',    past: 'Removed the test container. Its test has finished.' },
+  { kind: 'browser', level: 'keep', name: 'Headless browser',   why: 'Its session is running',   past: 'Kept the headless browser. Another session uses it.' },
+];
+const track = $('track'), status = $('status'), sweep = $('sweep'), pause = $('pause');
+track.innerHTML = ITEMS.map((r, i) => `<button class="runner" data-i="${i}"><span class="bubble"></span><span class="body">${figure(r.kind, r.kind === 'tree')}</span><span class="tag">${r.name}<small>${r.why}</small></span></button>`).join('')
+  + `<svg id="broom" viewBox="0 0 170 260" aria-hidden="true"><path d="M44 0 98 172" stroke="#d9a066" stroke-width="11" stroke-linecap="round"/><path d="M41 1 95 173" stroke="#f0c48f" stroke-width="3" stroke-linecap="round"/><path d="m76 170 38-12 16 26-46 15z" fill="#ff6a5a"/><path d="M83 197 131 183q26 28 38 70-52 12-104 6 20-28 18-62z" fill="#ffd36b"/><path d="M98 200q-2 32-14 56M110 196q4 30-2 60M121 192q14 28 16 62" fill="none" stroke="#d1942a" stroke-width="4" stroke-linecap="round"/></svg>`;
+const broom = $('broom');
+ITEMS.forEach((r, i) => {
+  r.el = track.children[i];
+  [r.bubble, r.body, r.tag] = r.el.children;
+  // Start each run cycle at a different point.
+  for (const a of r.el.getAnimations({ subtree: true })) if (a.animationName) a.currentTime = i * 170;
+});
+
+let offset = 0, last = 0, request = 0, width = 0, size = 0, gap = 0, acted = -1e4;
+let paused = false, seen = true, focused = false, held = false, sweeping = null;
+
+const loop = () => gap * ITEMS.length;
+const wrap = v => (v % loop() + loop()) % loop();
+const left = level => ITEMS.filter(r => !r.gone && r.level === level).length;
+const label = () => { sweep.textContent = left('safe') || sweeping ? 'Clean up' : 'Start again'; };
+
+/* Position */
+function measure() {
+  if (!track.clientWidth) return;
+  const part = gap ? offset / loop() : 0;
+  width = track.clientWidth;
+  size = ITEMS[0].el.offsetWidth;
+  gap = calm.matches ? size + 8 : Math.max(size + 14, (width + size + 20) / ITEMS.length);
+  offset = part * loop();
+  track.classList.toggle('still', calm.matches);
+  if (!calm.matches) track.scrollLeft = 0;
+  place();
+}
+function place() {
+  ITEMS.forEach((r, i) => {
+    r.x = calm.matches ? 12 + i * gap : wrap(i * gap + offset) - size;
+    r.el.style.transform = `translate3d(${r.x}px,0,0)`;
+  });
+}
+
+/* Animation loop. It stops when nothing moves. */
+const moving = () => seen && !paused && !focused && !held && !calm.matches;
+const brooming = () => sweeping && !sweeping.paused;
+function wake(resume) {
+  if (request || !(moving() || brooming())) return;
+  if (!resume) last = performance.now();
+  request = requestAnimationFrame(frame);
+}
+function frame(now) {
+  request = 0;
+  const dt = Math.max(0, Math.min(now - last, 100)) / 1000;
+  last = now;
+  if (moving()) { offset = wrap(offset + dt * size * .92); place(); }
+  if (brooming()) brush(dt);
+  wake(true);
+}
+function refresh() {
+  track.classList.toggle('halt', !moving());
+  wake();
+}
+function brush(dt) {
+  sweeping.x += dt * Math.max(width / 1.5, 520);
+  broom.style.transform = `translate3d(${sweeping.x}px,0,0) rotate(${Math.sin(sweeping.x / 46) * 9}deg)`;
+  for (const r of [...sweeping.left]) if (sweeping.x + size * .5 > r.x) {
+    sweeping.left.delete(r);
+    if (r.level === 'safe') remove(r); else hop(r);
+  }
+  if (sweeping.x > width + size) finish();
+}
+
+/* Items */
+const hops = new WeakMap();
+function jump(el, height) {
+  if (calm.matches || hops.get(el)?.playState === 'running') return;
+  hops.set(el, el.animate([
+    { transform: 'none', easing: 'cubic-bezier(.2,.7,.4,1)' },
+    { transform: `translateY(-${height}px) rotate(-5deg)`, easing: 'cubic-bezier(.6,0,.8,.3)' },
+    { transform: 'none' },
+  ], { duration: height > 20 ? 560 : 320 }));
+}
+function hop(r, height = 58) { if (!r.gone) jump(r.body, height); }
+function hush(r) {
+  clearTimeout(r.quiet);
+  r.bubble.classList.remove('on');
+  r.armed = 0;
+}
+function say(r, text) {
+  r.bubble.textContent = text;
+  r.bubble.classList.add('on');
+  clearTimeout(r.quiet);
+  // A question stays open while the item has keyboard focus.
+  r.quiet = setTimeout(() => r.armed && r.el.matches(':focus-visible') ? say(r, text) : hush(r), 3200);
+}
+function ask(r) { r.armed = performance.now(); say(r, 'Still need it?'); }
+function remove(r) {
+  if (r.gone) return;
+  const keyboard = r.el.matches(':focus-visible');
+  r.gone = true;
+  hush(r);
+  if (keyboard) {
+    const i = ITEMS.indexOf(r);
+    [...ITEMS.slice(i), ...ITEMS.slice(0, i)].find(o => !o.gone).el.focus({ preventScroll: !calm.matches });
+  }
+  r.el.disabled = true;
+  if (!calm.matches) for (let k = 0; k < 8; k++) {
+    const p = document.createElement('span'), a = k / 8 * Math.PI * 2;
+    p.className = 'puff';
+    p.style.cssText = `left:${size / 2 - 17}px;top:${size / 2 - 10}px`;
+    r.el.append(p);
+    p.animate([
+      { transform: 'translate(0,0) scale(.7)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * size * .55}px,${Math.sin(a) * size * .45}px) scale(${k % 2 ? 1.2 : .8})`, opacity: 0 },
+    ], { duration: 520, easing: 'cubic-bezier(.19,1,.22,1)' }).onfinish = () => p.remove();
+  }
+  for (const part of [r.body, r.tag]) part.animate({ opacity: 0 }, { duration: 140, fill: 'forwards' });
+  r.hide = setTimeout(() => { r.el.style.visibility = 'hidden'; }, 540);
+  label();
+}
+function finish() {
+  // On narrow screens, some items are still off screen when the broom leaves.
+  sweeping = null;
+  acted = performance.now();
+  broom.style.visibility = 'hidden';
+  for (const r of ITEMS) if (r.level === 'safe') remove(r); else if (r.level === 'ask' && !r.gone) ask(r);
+  const n = left('ask');
+  status.textContent = `Removed the safe items. ${n ? `${n === 1 ? 'One item needs' : 'Two items need'} your decision. ` : ''}Two items are in use or have unsaved work.`;
+  label();
+}
+function reset() {
+  acted = performance.now();
+  for (const r of ITEMS) {
+    clearTimeout(r.hide);
+    hush(r);
+    for (const p of r.el.querySelectorAll('.puff')) p.remove();
+    if (r.gone) for (const part of [r.body, r.tag]) {
+      part.getAnimations().forEach(a => a.cancel());
+      if (!calm.matches) part.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+    }
+    r.gone = false;
+    r.el.disabled = false;
+    r.el.style.visibility = '';
+  }
+  status.textContent = 'Click an item to remove it.';
+  label();
+}
+
+/* Input */
+track.addEventListener('click', e => {
+  const el = e.target.closest('.runner'), r = el && ITEMS[el.dataset.i];
+  if (!r || r.gone) return;
+  if (r.level === 'keep') { hop(r, 24); say(r, 'Not removed'); status.textContent = r.past; return; }
+  if (r.level === 'ask') {
+    if (!r.armed) {
+      hop(r, 24); ask(r);
+      status.textContent = `If you don't need the ${r.kind === 'phone' ? r.name : r.name.toLowerCase()}, click it again to remove it.`;
+      return;
+    }
+    // The second half of a double-click isn't an answer.
+    if (performance.now() - r.armed < 400) return;
+  }
+  status.textContent = r.past;
+  remove(r);
+});
+sweep.addEventListener('click', () => {
+  if (sweeping || performance.now() - acted < 400) return;
+  if (!left('safe')) return reset();
+  if (calm.matches) return finish();
+  sweeping = { x: -size * 1.3, paused: false, left: new Set(ITEMS.filter(r => !r.gone)) };
+  broom.style.transform = `translate3d(${sweeping.x}px,0,0)`;
+  broom.style.visibility = 'visible';
+  wake();
+});
+pause.addEventListener('click', () => {
+  paused = !paused;
+  if (sweeping) sweeping.paused = paused;
+  pause.textContent = paused ? 'Resume' : 'Pause';
+  refresh();
+});
+for (const el of all('.word')) el.addEventListener('click', () => {
+  const same = ITEMS.filter(r => r.kind === el.dataset.kind && !r.gone);
+  jump(el.firstElementChild, 12);
+  if (calm.matches) same[0]?.el.scrollIntoView({ block: 'nearest', inline: 'center' });
+  for (const r of same) hop(r, 72);
+});
+// Hold the items still while one is pressed, so that a slow click doesn't miss.
+track.addEventListener('pointerdown', e => {
+  if (e.button === 0 && e.target.closest('.runner')) { held = true; refresh(); }
+});
+for (const type of ['pointerup', 'pointercancel', 'contextmenu', 'blur']) addEventListener(type, () => {
+  if (held) { held = false; refresh(); }
+});
+// Keyboard focus stops the items and brings the focused one into view.
+function follow() {
+  const el = track.querySelector('.runner:focus-visible');
+  focused = !!el;
+  if (el && !calm.matches) {
+    const x = ITEMS[el.dataset.i].x, end = width - size - 8;
+    offset = wrap(offset + (x < 8 ? 8 - x : x > end ? end - x : 0));
+    place();
+  }
+  refresh();
+}
+track.addEventListener('focusin', follow);
+track.addEventListener('focusout', () => setTimeout(follow));
+// A held Enter key counts as one press.
+addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter' && e.target.closest?.('button')) e.preventDefault(); });
+
+function settle() {
+  if (calm.matches && sweeping) finish();
+  pause.hidden = calm.matches;
+  measure();
+  refresh();
+}
+calm.addEventListener('change', settle);
+const trackSize = new ResizeObserver(measure);
+trackSize.observe(track);
+const trackView = new IntersectionObserver(([e]) => { seen = e.isIntersecting; refresh(); });
+trackView.observe(track);
+settle();
+
+/* ---------- Copy ---------- */
+const copy = $('copy'), prompt = $('prompt');
+let copied;
+copy.addEventListener('click', async () => {
+  copy.style.minWidth ||= copy.offsetWidth + 'px';
+  let done = true;
+  try {
+    await navigator.clipboard.writeText(prompt.textContent);
+  } catch {
+    // Without clipboard access, select the text so that the visitor can copy it.
+    getSelection().selectAllChildren(prompt);
+    done = document.execCommand('copy');
+  }
+  copy.textContent = done ? 'Copied' : 'Selected';
+  clearTimeout(copied);
+  copied = setTimeout(() => { copy.textContent = 'Copy prompt'; }, 1600);
+});
+}
+</script>
+</body>
+</html>
